@@ -55,7 +55,7 @@ export function mockTrend(
       "#belajar",
       "#review",
     ],
-    instagram: [
+    twitter: [
       "#ootd",
       "#travel",
       "#kuliner",

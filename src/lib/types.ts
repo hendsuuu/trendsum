@@ -1,4 +1,4 @@
-export type Platform = "google" | "tiktok" | "instagram" | "facebook";
+export type Platform = "google" | "tiktok" | "twitter" | "facebook";
 
 export type TrendTopic = {
   topic: string;

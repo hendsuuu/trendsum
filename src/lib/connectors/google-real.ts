@@ -1,56 +1,74 @@
 import googleTrends from "google-trends-api";
 import { NormalizedTrend } from "@/lib/types";
 
-// mapping timeWindow -> google trends timeframe
-function toTimeframe(timeWindow: string) {
-  if (timeWindow === "24h") return "now 1-d";
-  if (timeWindow === "30d") return "today 1-m";
-  return "today 7-d";
+type GoogleTrendingItem = {
+  title?: { query?: string };
+  shareUrl?: string;
+  image?: { newsUrl?: string };
+};
+
+function looksLikeHtml(s: string) {
+  const t = s.trim().toLowerCase();
+  return t.startsWith("<!doctype") || t.startsWith("<html") || t.startsWith("<");
 }
 
-// region: ID, US, GB. Kalau GLOBAL kosongkan geo
-function toGeo(region: string) {
-  if (region === "GLOBAL") return "";
-  return region;
+async function dailyTrendsSafe(geo: string) {
+  const raw = await googleTrends.dailyTrends({ geo });
+  if (typeof raw === "string" && looksLikeHtml(raw)) {
+    throw new Error(`Blocked/captcha for geo=${geo}`);
+  }
+  return raw;
 }
 
-export async function fetchGoogleTrendsReal(region: string, timeWindow: string): Promise<NormalizedTrend> {
-  const geo = toGeo(region);
-  const timeframe = toTimeframe(timeWindow);
+export async function fetchGoogleTrendsReal(
+  region: string,
+  timeWindow: string
+): Promise<NormalizedTrend & { error?: string }> {
+  const geoPrimary = region === "GLOBAL" ? "US" : region;
 
-  // 1) Ambil trending searches harian (lebih “trending list”)
-  // Catatan: google-trends-api punya beberapa method; kita pakai dailyTrends sebagai MVP
-  const raw = await googleTrends.dailyTrends({
-    geo: geo || "US",
-  });
+  try {
+    let raw: string;
 
-  const parsed = JSON.parse(raw);
-  const days = parsed?.default?.trendingSearchesDays ?? [];
-  const list = (days[0]?.trendingSearches ?? []).slice(0, 20);
+    try {
+      raw = await dailyTrendsSafe(geoPrimary);
+    } catch {
+      // fallback ke US kalau region diblok
+      raw = await dailyTrendsSafe("US");
+    }
 
-  // Normalisasi score: dari "traffic" string, atau ranking index
-  const topTopics = list.map((it: any, idx: number) => {
-    const title = it?.title?.query ?? `topic-${idx}`;
-    const url = it?.shareUrl ?? it?.image?.newsUrl;
-    // kalau tidak ada metric yang jelas, pakai ranking untuk MVP
-    const score = Math.max(0, 100 - idx * 4);
-    return {
-      topic: title,
-      score,
+    const parsed = JSON.parse(raw);
+    const days = parsed?.default?.trendingSearchesDays ?? [];
+    const list: GoogleTrendingItem[] =
+      (days[0]?.trendingSearches ?? []).slice(0, 20);
+
+    const topTopics = list.map((it, idx) => ({
+      topic: it?.title?.query ?? `topic-${idx}`,
+      score: Math.max(0, 100 - idx * 4),
       delta: undefined,
       category: "search",
-      sourceUrl: url,
-    };
-  });
+      sourceUrl: it?.shareUrl ?? it?.image?.newsUrl,
+    }));
 
-  // 2) timeseries: MVP ambil dari “snapshot history” (dari DB) nanti.
-  // Connector cukup kirim timeseries kosong; API layer yang build dari DB snapshots.
-  return {
-    platform: "google",
-    region,
-    timeWindow,
-    topTopics,
-    timeseries: [],
-    updatedAt: new Date().toISOString(),
-  };
+    return {
+      platform: "google",
+      region,
+      timeWindow,
+      topTopics,
+      timeseries: [],
+      updatedAt: new Date().toISOString(),
+    };
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "Unknown error";
+    return {
+      platform: "google",
+      region,
+      timeWindow,
+      topTopics: [],
+      timeseries: [],
+      updatedAt: new Date().toISOString(),
+      error:
+        "Google Trends blocked/captcha. Coba refresh beberapa menit lagi atau pakai provider resmi/berbayar. Detail: " +
+        msg,
+    };
+  }
 }

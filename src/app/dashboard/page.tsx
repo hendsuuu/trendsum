@@ -21,7 +21,7 @@ export default function DashboardPage() {
         <TabsList>
           <TabsTrigger value="google" className="cursor-pointer">Google</TabsTrigger>
           <TabsTrigger value="tiktok" className="cursor-pointer">TikTok</TabsTrigger>
-          <TabsTrigger value="instagram" className="cursor-pointer">Instagram</TabsTrigger>
+          <TabsTrigger value="twitter" className="cursor-pointer">Twitter</TabsTrigger>
           <TabsTrigger value="facebook" className="cursor-pointer">Facebook</TabsTrigger>
         </TabsList>
 
@@ -31,8 +31,8 @@ export default function DashboardPage() {
         <TabsContent value="tiktok">
           <TrendDashboard platform="tiktok" />
         </TabsContent>
-        <TabsContent value="instagram">
-          <TrendDashboard platform="instagram" />
+        <TabsContent value="twitter">
+          <TrendDashboard platform="twitter" />
         </TabsContent>
         <TabsContent value="facebook">
           <TrendDashboard platform="facebook" />
