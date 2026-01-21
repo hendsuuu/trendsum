@@ -1,0 +1,29 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model TrendSnapshot {
+  id         String   @id @default(cuid())
+  platform   String
+  region     String
+  timeWindow String
+  takenAt    DateTime @default(now())
+  items      TrendSnapshotItem[]
+}
+
+model TrendSnapshotItem {
+  id         String @id @default(cuid())
+  snapshotId String
+  snapshot   TrendSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+
+  topic     String
+  score     Int
+  delta     Int?
+  category  String?
+  sourceUrl String?
+}
